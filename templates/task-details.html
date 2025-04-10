@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Task List</title>
+    <link type="text/css" href="{{ url_for('static', path='/styles.css') }}" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+{% block content %}
+<div class="board-container">
+  <h2>Task: {{ task.title }}</h2>
+  <p><strong>Board:</strong> {{ board_name }}</p>
+  <p><strong>Due Date:</strong> {{ task.due_date }}</p>
+  <p><strong>Status:</strong> {% if task.completed %}✅ Completed{% else %}❌ Incomplete{% endif %}</p>
+  {% if task.completed_at %}
+  <p><strong>Completed At:</strong> {{ task.completed_at }}</p>
+  {% endif %}
+
+  <a href="/tasks" class="back-link">
+    <i class="fas fa-arrow-left"></i> Back to Task List
+  </a>
+</div>
+{% endblock %}
