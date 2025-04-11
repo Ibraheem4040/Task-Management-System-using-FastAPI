@@ -226,3 +226,72 @@ body {
 .task-item.completed .task-link {
   color: #666;
 }
+
+/* Member Management */
+.member-management {
+  background: #fff;
+  padding: 2rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  margin-bottom: 2rem;
+}
+
+.add-member-form .form-group {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.email-input {
+  flex: 1;
+  padding: 0.8rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.small-btn {
+  padding: 0.8rem 1.5rem;
+}
+
+.current-members ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 1.5rem;
+}
+
+.current-members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  background: #f8f9fa;
+  margin: 0.5rem 0;
+  border-radius: 4px;
+}
+
+.owner {
+  color: #e67e22;
+  font-weight: 500;
+}
+
+.error-message {
+  color: #dc3545;
+  margin: 0.5rem 0;
+}
+
+.success-message {
+  color: #28a745;
+  margin: 0.5rem 0;
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  color: #dc3545;
+  cursor: pointer;
+  padding: 0.5rem;
+}
+
+.icon-btn:hover {
+  color: #c82333;
+}

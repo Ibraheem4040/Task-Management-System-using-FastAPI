@@ -256,6 +256,72 @@ async def toggle_task_status(request: Request, board_id: str, task_id: str):
     return RedirectResponse(f"/board/{board_id}", status_code=status.HTTP_302_FOUND)    
 
 
+# Add after board_details route
+@app.post("/board/{board_id}/add-member", response_class=RedirectResponse)
+async def add_member(request: Request, board_id: str):
+    user_token = validateFirebaseToken(request.cookies.get("token"))
+    if not user_token:
+        return RedirectResponse("/")
+    
+    form = await request.form()
+    email = form.get("email", "").strip().lower()
+    
+    # Get board and verify ownership
+    board_ref = firestore_db.collection("boards").document(board_id)
+    board_doc = board_ref.get()
+    
+    if not board_doc.exists:
+        return RedirectResponse("/")
+    
+    board_data = board_doc.to_dict()
+    
+    # Authorization check
+    if user_token["user_id"] != board_data.get("owner_id"):
+        return RedirectResponse(f"/board/{board_id}")
+    
+    # Find user by email
+    users_ref = firestore_db.collection("users") \
+        .where("email", "==", email) \
+        .limit(1)
+    users = users_ref.get()
+    
+    if not users:
+        return RedirectResponse(
+            f"/board/{board_id}?error=User+with+this+email+not+found"
+        )
+    
+    user_id = users[0].id
+    
+    # Prevent adding owner
+    if user_id == board_data["owner_id"]:
+        return RedirectResponse(
+            f"/board/{board_id}?error=Cannot+add+board+owner+as+member"
+        )
+    
+    # Check if already member
+    if user_id in board_data.get("members", []):
+        return RedirectResponse(
+            f"/board/{board_id}?error=User+already+a+member"
+        )
+    
+    # Update board members
+    board_ref.update({
+        "members": firestore.ArrayUnion([user_id])
+    })
+    
+    return RedirectResponse(
+        f"/board/{board_id}?success=Member+added+successfully"
+    )
+
+# Add template helper (put near top of file)
+def get_member_email(member_id: str):
+    user_ref = firestore_db.collection("users").document(member_id)
+    user = user_ref.get()
+    return user.to_dict().get("email", "Unknown") if user.exists else "Unknown"
+
+templates.env.globals["get_member_email"] = get_member_email
+
+
 
 # @app.get("/tasks", response_class=HTMLResponse)
 # async def task_list(request: Request):
