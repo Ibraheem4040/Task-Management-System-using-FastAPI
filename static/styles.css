@@ -198,3 +198,31 @@ body {
   text-align: center;
   padding: 2rem;
 }
+
+
+/* Task Lists */
+.status-form {
+  display: inline-block;
+  margin-right: 1rem;
+}
+
+.status-form input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.completed-time {
+  color: #28a745;
+  font-size: 0.9em;
+  margin-top: 0.5rem;
+}
+
+.task-item.completed {
+  background-color: #f0fff0;
+  opacity: 0.8;
+}
+
+.task-item.completed .task-link {
+  color: #666;
+}

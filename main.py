@@ -7,6 +7,8 @@ from google.auth.transport import requests
 from google.cloud import firestore
 import starlette.status as status
 from datetime import datetime
+from google.cloud.firestore_v1 import DELETE_FIELD
+
 
 app = FastAPI()
 firestore_db = firestore.Client()
@@ -211,6 +213,47 @@ async def task_details(request: Request, board_id: str, task_id: str):
             "user_token": user_token
         }
     )
+    
+
+
+@app.post("/board/{board_id}/task/{task_id}/toggle-status", response_class=RedirectResponse)
+async def toggle_task_status(request: Request, board_id: str, task_id: str):
+    user_token = validateFirebaseToken(request.cookies.get("token"))
+    if not user_token:
+        return RedirectResponse("/")
+    
+    # Verify board access
+    board_ref = firestore_db.collection("boards").document(board_id)
+    board = board_ref.get()
+    
+    if not board.exists:
+        return RedirectResponse("/")
+    
+    board_data = board.to_dict()
+    user_id = user_token["user_id"]
+    
+    if user_id not in board_data.get("members", []) and user_id != board_data["owner_id"]:
+        return RedirectResponse("/")
+
+    # Get current completion status from form
+    form = await request.form()
+    completed = "completed" in form  # Checkbox returns 'on' when checked
+    
+    # Prepare update data
+    update_data = {
+        "completed": completed
+    }
+    
+    if completed:
+        update_data["completed_at"] = datetime.now()
+    else:
+        update_data["completed_at"] = DELETE_FIELD
+    
+    # Update task in Firestore
+    task_ref = board_ref.collection("tasks").document(task_id)
+    task_ref.update(update_data)
+    
+    return RedirectResponse(f"/board/{board_id}", status_code=status.HTTP_302_FOUND)    
 
 
 
