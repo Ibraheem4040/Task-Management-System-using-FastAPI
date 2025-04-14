@@ -227,6 +227,19 @@ body {
   color: #666;
 }
 
+.user-select {
+  flex: 1;
+  padding: 0.8rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: white;
+  font-size: 1rem;
+}
+
+.user-select option {
+  padding: 0.5rem;
+}
+
 /* Member Management */
 .member-management {
   background: #fff;
@@ -294,4 +307,74 @@ body {
 
 .icon-btn:hover {
   color: #c82333;
+}
+
+/* Task Actions */
+.task-actions {
+  display: flex;
+  gap: 0.5rem;
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+}
+
+.edit-btn, .delete-btn {
+  background: none;
+  border: none;
+  padding: 0.5rem;
+  cursor: pointer;
+  color: #666;
+}
+
+.edit-btn:hover {
+  color: #3498db;
+}
+
+.delete-btn:hover {
+  color: #e74c3c;
+}
+
+/* Assignee List */
+.assignee-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.assignee-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: #f8f9fa;
+  border-radius: 4px;
+}
+
+/* Board Rename Styles */
+.board-rename {
+  margin: 1rem 0;
+}
+
+.form-group-inline {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.rename-input {
+  flex: 1;
+  padding: 0.5rem;
+  font-size: 1.25rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.fa-save {
+  color: #3498db;
+  transition: color 0.2s;
+}
+
+.fa-save:hover {
+  color: #2980b9;
 }

@@ -12,6 +12,7 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
     />
   </head>
+
   <body>
     <div class="board-container">
       <div class="board-header">
@@ -24,6 +25,28 @@
           <i class="fas fa-arrow-left"></i> Back to Home
         </a>
       </div>
+
+       <!-- For Rename Board Name -->
+{% if user_token.user_id == board.owner_id %}
+<div class="board-rename">
+    <form method="post" action="/board/{{ board.id }}/rename">
+        <div class="form-group-inline">
+          <h3>Rename</h3>
+            <input type="text" 
+                   name="new_name" 
+                   value="{{ board.name }}" 
+                   required
+                   class="rename-input">
+            <button type="submit" class="icon-btn" title="Rename Board">
+                <i class="fas fa-save"></i>
+            </button>
+        </div>
+        {% if rename_error %}
+        <p class="error-message">{{ rename_error }}</p>
+        {% endif %}
+    </form>
+</div>
+{% endif %}
 
       <div class="task-management">
         <!-- Add Task Form -->
@@ -46,64 +69,87 @@
           </form>
         </div>
 
-        <!-- Add this section ABOVE the task management section -->
-{% if user_token.user_id == board.owner_id %}
-<div class="member-management">
-    <h3>Manage Members</h3>
-    
-    <!-- Add Member Form -->
-    <form method="post" action="/board/{{ board.id }}/add-member" class="add-member-form">
-        <div class="form-group">
-            <input type="email" 
-                   name="email" 
-                   placeholder="Enter member's email"
-                   required
-                   class="email-input">
-            <button type="submit" class="primary-btn small-btn">
-                <i class="fas fa-user-plus"></i> Add Member
-            </button>
-        </div>
-        {% if error %}
-        <p class="error-message">{{ error }}</p>
-        {% endif %}
-        {% if success %}
-        <p class="success-message">{{ success }}</p>
-        {% endif %}
-    </form>
+        <!-- Fix the member-management div opening tag -->
+        {% if user_token.user_id == board.owner_id %}
+        <div class="member-management">
+          <!-- Added missing 'div' -->
+          <h3>Manage Members</h3>
 
-    <!-- Current Members List -->
-    <div class="current-members">
-        <h4>Current Members</h4>
-        <ul>
-            <li class="owner">
+          <form method="post" action="/board/{{ board.id }}/add-member">
+            <div class="form-group">
+              <select name="user_id" required class="user-select">
+                <option value="">Select a user to add...</option>
+                {% for user in available_users %}
+                <option value="{{ user.id }}">{{ user.email }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="primary-btn">
+                <i class="fas fa-user-plus"></i> Add Member
+              </button>
+            </div>
+          </form>
+
+          <!-- Error/Success Messages -->
+          {% if error %}
+          <p class="error-message">{{ error }}</p>
+          {% endif %} {% if success %}
+          <p class="success-message">{{ success }}</p>
+          {% endif %}
+
+          <!-- Current Members List -->
+          <div class="current-members">
+            <h4>Current Members</h4>
+            <ul>
+              <li class="owner">
                 <i class="fas fa-crown"></i>
                 {{ board.owner_email }} (Owner)
-            </li>
-            {% for member_id in board.members if member_id != board.owner_id %}
-            <li>
+              </li>
+              {% for member_id in board.members if member_id != board.owner_id
+              %}
+              <li>
                 <i class="fas fa-user"></i>
                 {{ get_member_email(member_id) }}
-                <form method="post" 
-                      action="/board/{{ board.id }}/remove-member/{{ member_id }}"
-                      class="remove-form">
-                    <button type="submit" class="icon-btn">
-                        <i class="fas fa-times"></i>
-                    </button>
+                <form
+                  method="post"
+                  action="/board/{{ board.id }}/remove-member/{{ member_id }}"
+                  class="remove-form"
+                >
+                  <button type="submit" class="icon-btn">
+                    <i class="fas fa-times"></i>
+                  </button>
                 </form>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
-</div>
-{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% endif %}
         <!-- Task List -->
-        
+
         <div class="task-list">
           <h3>Tasks ({{ tasks|length }})</h3>
           {% if tasks %}
           <ul class="tasks">
             {% for task in tasks %}
-            <li class="task-item {% if task.completed %}completed{% endif %}">
+            <li class="task-item {% if task.completed %}completed{% endif %} {% if task.unassigned %}unassigned{% endif %}">
+              <div class="task-action">
+                <a
+                  href="/board/{{ board.id}}/task/{{ task.id}}/edit"
+                  class="edit-btn"
+                  title="Edit Task"
+                >
+                  <i class="fas fa-edit"></i>
+                </a>
+                <form
+                  method="post"
+                  action="/board/{{ board.id }}/task/{{ task.id }}/delete"
+                  class="delete-form"
+                >
+                  <button type="submit" class="delete-btn" title="Delete Task">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                </form>
+              </div>
               <form
                 method="post"
                 action="/board/{{ board.id }}/task/{{ task.id }}/toggle-status"

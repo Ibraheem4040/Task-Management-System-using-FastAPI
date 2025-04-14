@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Edit Task</title>
+    <link
+      type="text/css"
+      href="{{ url_for('static', path='/styles.css') }}"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+
+  {% block content %}
+  <div class="form-container">
+    <h2>Edit Task</h2>
+    <form
+      method="post"
+      action="/board/{{ board_id }}/task/{{ task.id }}/update"
+    >
+      <div class="form-group">
+        <label for="title">Title:</label>
+        <input
+          type="text"
+          id="title"
+          name="title"
+          value="{{ task.title }}"
+          required
+        />
+      </div>
+      <div class="form-group">
+        <label for="description">Description:</label>
+        <textarea id="description" name="description">
+{{ task.description }}</textarea
+        >
+      </div>
+      <div class="form-group">
+        <label for="due_date">Due Date:</label>
+        <input
+          type="date"
+          id="due_date"
+          name="due_date"
+          value="{{ task.due_date.strftime('%Y-%m-%d') }}"
+          required
+        />
+      </div>
+      <!-- In the assignee section -->
+      <div class="form-group">
+        <label>Assign to:</label>
+        <div class="assignee-list">
+          {% for member_id, email in member_emails.items() %}
+          <label class="assignee-item">
+            <input
+              type="checkbox"
+              name="assigned_to"
+              value="{{ member_id }}"
+              {%
+              if
+              member_id
+              in
+              task.assigned_to
+              %}checked{%
+              endif
+              %}
+            />
+            {{ email }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="button-group">
+        <button type="submit" class="primary-btn">Update Task</button>
+        <a href="/board/{{ board_id }}" class="secondary-btn">Cancel</a>
+      </div>
+    </form>
+  </div>
+  {% endblock %}
+</html>

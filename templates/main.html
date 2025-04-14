@@ -14,9 +14,7 @@
       <div class="navbar-links">
         <a href="/">Home</a>
         <a href="/create-board-page">Create Board</a>
-        {% if user_token %}
-        <a href="/tasks">My Tasks</a>
-        {% endif %}
+
       </div>
       <div class="navbar-auth">
         {% if user_token %}
@@ -49,7 +47,7 @@
     <div class="content-container">
       <div class="welcome-section">
         <h2>Welcome, {{ user_token.email }}!</h2>
-        <p>Your Task Boards:</p>
+        <p>Task Boards:</p>
       </div>
       
       <div class="board-list">
