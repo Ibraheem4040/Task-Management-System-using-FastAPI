@@ -378,3 +378,96 @@ body {
 .fa-save:hover {
   color: #2980b9;
 }
+
+/* Member Select Dropdown */
+.member-select {
+  width: 100%;
+  padding: 0.8rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: white;
+  font-size: 1rem;
+}
+
+.task-meta {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  font-size: 0.9em;
+}
+
+.assignee {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #3498db;
+}
+
+.unassigned {
+  color: #e74c3c;
+  font-style: italic;
+}
+
+.task-meta .due-date {
+  color: #666;
+}
+
+.danger-btn {
+  background-color: #e63946;
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 5px;
+  cursor: pointer;
+  margin-top: 10px;
+}
+.danger-btn:hover {
+  background-color: #d62828;
+}
+
+
+/* Task Counters */
+.task-counters {
+  display: flex;
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.counter {
+  text-align: center;
+  padding: 0.5rem 1rem;
+  background: white;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  flex: 1;
+}
+
+.counter-number {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #2c3e50;
+}
+
+.counter-label {
+  font-size: 0.9rem;
+  color: #7f8c8d;
+}
+
+/* Color coding for visual feedback */
+.counter:nth-child(2) .counter-number {
+  color: #e74c3c; /* Red for active tasks */
+}
+
+.counter:nth-child(3) .counter-number {
+  color: #27ae60; /* Green for completed */
+}
+
+.error-message {
+  color: red;
+  font-weight: bold;
+  margin-top: 10px;
+}

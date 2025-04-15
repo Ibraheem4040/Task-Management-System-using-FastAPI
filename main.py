@@ -30,12 +30,13 @@ def validateFirebaseToken(id_token):
 
 
 @app.get("/", response_class=HTMLResponse)
-async def root(request: Request):
+async def root(request: Request, ):
     user_token = validateFirebaseToken(request.cookies.get("token"))
     boards = []
+    
+    error = request.query_params.get("error")
 
     if user_token:
-        # Get boards where user is owner or member
         owner_boards = (
             firestore_db.collection("boards")
             .where("owner_id", "==", user_token["user_id"])
@@ -60,7 +61,7 @@ async def root(request: Request):
                 board["owner_email"] = owner.to_dict().get("email", "")
 
     return templates.TemplateResponse(
-        "main.html", {"request": request, "user_token": user_token, "boards": boards}
+        "main.html", {"request": request, "user_token": user_token, "boards": boards, "error": error }
     )
 
 
@@ -87,7 +88,7 @@ async def create_board(request: Request):
         "tasks": [],
     }
 
-    # Create board and user document if not exists
+    # Board and user document create if not exists
     board_ref = firestore_db.collection("boards").document()
     board_ref.set(board_data)
 
@@ -122,13 +123,54 @@ async def board_details(request: Request, board_id: str):
     # Get tasks
     tasks = []
     tasks_ref = board_ref.collection("tasks").stream()
+    users_ref = firestore_db.collection("users")
     for task_doc in tasks_ref:
         task = task_doc.to_dict()
         task["id"] = task_doc.id
+        assigned_user = users_ref.document(task_doc.to_dict().get("assigned_to")).get() if task.get("assigned_to","") else None
+        
+        task["assigned_to"] = {
+            "id": assigned_user.id,
+            "email": assigned_user.to_dict().get("email", None)
+        } if assigned_user else {
+            "id": None, "email": None
+        }
         tasks.append(task)
 
-    # Get owner email
+    
     owner = firestore_db.collection("users").document(board_data["owner_id"]).get()
+    
+   # Get all users from Firestore
+    available_users_docs = firestore_db.collection("users").get()
+    available_users_list = [{"id": user.id, **user.to_dict()} for user in available_users_docs]
+
+    
+    board_ref = firestore_db.collection("boards").document(board_id)
+    board_data = board_ref.get().to_dict()
+
+    owner_id = board_data["owner_id"]
+    member_ids = board_data.get("members", [])
+    
+    print(available_users_list)
+
+    # Filter out owner and members
+    filtered_users = [
+        user for user in available_users_list 
+        if user["id"] != owner_id and user["id"] not in member_ids
+    ]
+
+    
+    tasks_ref = board_ref.collection("tasks")
+    total_tasks = 0
+    active_tasks = 0
+    completed_tasks = 0
+    
+    for task in tasks_ref.stream():
+        total_tasks += 1
+        if task.to_dict().get("completed", False):
+            completed_tasks += 1
+        else:
+            active_tasks += 1
 
     return templates.TemplateResponse(
         "board-details.html",
@@ -143,12 +185,17 @@ async def board_details(request: Request, board_id: str):
             },
             "tasks": tasks,
             "user_token": user_token,
-            "rename_error": request.query_params.get("rename_error", "").replace("+", " ")
+            "rename_error": request.query_params.get("rename_error", "").replace("+", " "),
+            "available_users": filtered_users,
+            "total_tasks": total_tasks,
+            "active_tasks": active_tasks,
+            "completed_tasks": completed_tasks
         },
+        
     )
 
 
-# Add new task creation route
+# new task creation route
 @app.post("/board/{board_id}/create-task", response_class=RedirectResponse)
 async def create_task(request: Request, board_id: str):
     user_token = validateFirebaseToken(request.cookies.get("token"))
@@ -156,8 +203,19 @@ async def create_task(request: Request, board_id: str):
         return RedirectResponse("/")
 
     form = await request.form()
+    title = form["title"].strip()
+
+    board_ref = firestore_db.collection("boards").document(board_id)
+    existing_tasks = board_ref.collection("tasks").where("title", "==", title).get()
+
+    if existing_tasks:
+        return RedirectResponse(
+            f"/board/{board_id}?error=Task+with+this+title+already+exists",
+            status_code=status.HTTP_302_FOUND
+        )
+
     task_data = {
-        "title": form["title"],
+        "title": title,
         "description": form["description"],
         "due_date": datetime.strptime(form["due_date"], "%Y-%m-%d"),
         "created_at": datetime.now(),
@@ -166,8 +224,6 @@ async def create_task(request: Request, board_id: str):
         "assigned_to": [],
     }
 
-    # Add task to board's tasks subcollection
-    board_ref = firestore_db.collection("boards").document(board_id)
     board_ref.collection("tasks").add(task_data)
 
     return RedirectResponse(f"/board/{board_id}", status_code=status.HTTP_302_FOUND)
@@ -255,9 +311,8 @@ async def toggle_task_status(request: Request, board_id: str, task_id: str):
     ):
         return RedirectResponse("/")
 
-    # Get current completion status from form
     form = await request.form()
-    completed = "completed" in form  # Checkbox returns 'on' when checked
+    completed = "completed" in form 
 
     # Prepare update data
     update_data = {"completed": completed}
@@ -267,7 +322,6 @@ async def toggle_task_status(request: Request, board_id: str, task_id: str):
     else:
         update_data["completed_at"] = DELETE_FIELD
 
-    # Update task in Firestore
     task_ref = board_ref.collection("tasks").document(task_id)
     task_ref.update(update_data)
 
@@ -321,10 +375,10 @@ async def add_member(request: Request, board_id: str):
     # Update board members
     board_ref.update({"members": firestore.ArrayUnion([user_id])})
 
-    return RedirectResponse(f"/board/{board_id}?success=Member+added+successfully")
+    return RedirectResponse(f"/board/{board_id}?success=Member+added+successfully", status.HTTP_302_FOUND)
 
 
-# Add template helper
+# template helper
 def get_member_email(member_id: str):
     user_ref = firestore_db.collection("users").document(member_id)
     user = user_ref.get()
@@ -341,86 +395,68 @@ async def edit_task_page(request: Request, board_id: str, task_id: str):
     if not user_token:
         return RedirectResponse("/")
 
-    try:
-        # Get board document directly using document ID
-        board_ref = firestore_db.collection("boards").document(board_id)
-        board = board_ref.get()
+    # try:
+    board_ref = firestore_db.collection("boards").document(board_id)
+    board = board_ref.get()
+    
+    if not board.exists:
+        return RedirectResponse("/?error=Board+not+found")
         
-        # Verify board exists and user has access
-        if not board.exists:
-            return RedirectResponse("/?error=Board+not+found")
-            
-        board_data = board.to_dict()
-        if user_token["user_id"] not in board_data.get("members", []):
-            return RedirectResponse("/?error=Unauthorized+access")
+    board_data = board.to_dict()
 
-        # Get task document
-        task_ref = board_ref.collection("tasks").document(task_id)
-        task = task_ref.get()
-        
-        if not task.exists:
-            return RedirectResponse(f"/board/{board_id}?error=Task+not+found")
+    if not (user_token["user_id"] in board_data.get("members", []) or user_token["user_id"] == board_data.get("owner_id", "")):
+        return RedirectResponse("/?error=Unauthorized+access")
 
-        # Get all members for assignment
-        members = board_data.get("members", [])
-        member_emails = {
-            member_id: get_member_email(member_id) 
-            for member_id in members
-            if member_id != board_data["owner_id"]
+    task_ref = board_ref.collection("tasks").document(task_id)
+    task = task_ref.get()
+    
+    if not task.exists:
+        return RedirectResponse(f"/board/{board_id}?error=Task+not+found")
+
+    # get all member for assignment
+    members = board_data.get("members", [])
+    member_emails = {
+        member_id: get_member_email(member_id) 
+        for member_id in members
+        if member_id != board_data["owner_id"]
+    }
+    
+    print(member_emails)
+
+    return templates.TemplateResponse(
+        "edit-task.html",
+        {
+            "request": request,
+            "board": board_data | {"id": board_id},
+            "task": task.to_dict() | {"id": task_id}, 
+            "member_emails": member_emails,
+            "user_token": user_token
         }
+    )
 
-        return templates.TemplateResponse(
-            "edit-task.html",
-            {
-                "request": request,
-                "board": board_data | {"id": board_id},
-                "task": task.to_dict() | {"id": task_id},
-                "member_emails": member_emails,
-                "user_token": user_token
-            }
-        )
-
-    except Exception as e:
-        print(f"Error loading edit page: {str(e)}")
-        return RedirectResponse("/?error=Internal+server+error")
-     
-        
-    # # if not board_doc.exists or user_token["user_id"] not in board_doc.to_dict().get("members", []):
-    # #     return RedirectResponse("/")
-
-    # # Get task data
-    # task_ref = board_ref.collection("tasks").document(task_id)
-    # task_doc = task_ref.get()
-    # if not task_doc.exists:
-    #     return RedirectResponse(f"/board/{board_id}")
-
-    # return templates.TemplateResponse(
-    #     "edit-task.html",
-    #     {
-    #         "request": request,
-    #         "board_id": board_id,
-    #         "task": task_doc.to_dict() | {"id": task_id},
-    #         "board": board_doc.to_dict() | {"id": board_id},
-    #         "user_token": user_token,
-    #     },
-    # )
-
-
+    
 # Update Task
 @app.post("/board/{board_id}/task/{task_id}/update", response_class=RedirectResponse)
 async def update_task(request: Request, board_id: str, task_id: str):
     user_token = validateFirebaseToken(request.cookies.get("token"))
-    if not user_token:
-        return RedirectResponse("/")
+    
+    board = firestore_db.collection("boards").document(board_id).get()
+    if not board:
+        return RedirectResponse(f"/board/{board_id}", status.HTTP_302_FOUND)
+    
+    if not (user_token or user_token["user_id"] in get_board_members(board_id) or user_token["user_id"] == board["owner_id"]):
+        return RedirectResponse(f"/board/{board_id}", status.HTTP_302_FOUND)
     
     form = await request.form()
+    
+    print(form)
     
     try:
         task_data = {
             "title": form["title"],
             "description": form["description"],
             "due_date": datetime.strptime(form["due_date"], "%Y-%m-%d"),
-            "assigned_to": form.getlist("assigned_to")
+            "assigned_to": form["assigned_to"]
         }
     except ValueError:
         return RedirectResponse(f"/board/{board_id}/task/{task_id}/edit?error=Invalid+date+format")
@@ -429,7 +465,7 @@ async def update_task(request: Request, board_id: str, task_id: str):
     task_ref = firestore_db.collection("boards").document(board_id) \
                           .collection("tasks").document(task_id)
     
-    task_ref.set(task_data, merge=True)
+    task_ref.update(task_data)
     
     return RedirectResponse(
         f"/board/{board_id}?success=Task+updated", 
@@ -440,8 +476,9 @@ async def update_task(request: Request, board_id: str, task_id: str):
 @app.post("/board/{board_id}/task/{task_id}/delete", response_class=RedirectResponse)
 async def delete_task(request: Request, board_id: str, task_id: str):
     user_token = validateFirebaseToken(request.cookies.get("token"))
-    if not user_token or user_token["user_id"] not in get_board_members(board_id):
-        return RedirectResponse("/")
+    if not (user_token or user_token["user_id"] in get_board_members(board_id) or user_token["user_id"] == board_id["owner_id"]):
+        return RedirectResponse(f"/board/{board_id}", status.HTTP_302_FOUND)
+
 
     firestore_db.collection("boards").document(board_id).collection("tasks").document(
         task_id
@@ -471,7 +508,6 @@ async def rename_board(request: Request, board_id: str):
         if not new_name:
             raise ValueError("Board name cannot be empty")
         
-        # Get board and verify ownership
         board_ref = firestore_db.collection("boards").document(board_id)
         board = board_ref.get()
         
@@ -481,16 +517,19 @@ async def rename_board(request: Request, board_id: str):
         if user_token["user_id"] != board.to_dict().get("owner_id"):
             return RedirectResponse(f"/board/{board_id}?error=Unauthorized")
         
-        # Update board name
         board_ref.update({"name": new_name})
         
-        return RedirectResponse(f"/board/{board_id}?success=Board+renamed")
+        # 303
+        return RedirectResponse(
+            f"/board/{board_id}?success=Board+renamed",
+            status_code=status.HTTP_303_SEE_OTHER
+        )
     
     except ValueError as e:
         return RedirectResponse(f"/board/{board_id}?rename_error={str(e)}")
     except Exception as e:
         print(f"Rename error: {str(e)}")
-        return RedirectResponse(f"/board/{board_id}?rename_error=Internal+error")
+        return RedirectResponse(f"/board/{board_id}?rename_error=Internal+error", status_code=status.HTTP_302_FOUND)
     
 
 
@@ -501,7 +540,6 @@ async def remove_member(request: Request, board_id: str, member_id: str):
         return RedirectResponse("/")
 
     try:
-        # Verify board ownership
         board_ref = firestore_db.collection("boards").document(board_id)
         board = board_ref.get()
         board_data = board.to_dict()
@@ -509,21 +547,19 @@ async def remove_member(request: Request, board_id: str, member_id: str):
         if user_token["user_id"] != board_data.get("owner_id"):
             return RedirectResponse(f"/board/{board_id}?error=Unauthorized")
         
-        # Remove from members array
+        
         board_ref.update({
             "members": firestore.ArrayRemove([member_id])
         })
         
-        # Unassign user from all tasks
         tasks_ref = board_ref.collection("tasks") \
-            .where("assigned_to", "array_contains", member_id)
+            .where("assigned_to", "==", member_id)
         
         batch = firestore_db.batch()
         for task in tasks_ref.stream():
             task_ref = board_ref.collection("tasks").document(task.id)
             batch.update(task_ref, {
-                "assigned_to": firestore.ArrayRemove([member_id]),
-                "unassigned": True
+                "assigned_to": None,
             })
         
         batch.commit()
@@ -535,4 +571,38 @@ async def remove_member(request: Request, board_id: str, member_id: str):
     
     except Exception as e:
         print(f"Remove member error: {str(e)}")
-        return RedirectResponse(f"/board/{board_id}?error=Removal+failed")    
+        return RedirectResponse(f"/board/{board_id}?error=Removal+failed")
+
+
+@app.post("/board/{board_id}/delete", response_class=RedirectResponse)
+async def delete_board(request: Request, board_id: str):
+    user_token = validateFirebaseToken(request.cookies.get("token"))
+    if not user_token:
+        return RedirectResponse("/", status_code=status.HTTP_302_FOUND)
+
+    board_ref = firestore_db.collection("boards").document(board_id)
+    board_doc = board_ref.get()
+
+    if not board_doc.exists:
+        return RedirectResponse("/", status_code=status.HTTP_302_FOUND)
+
+    board_data = board_doc.to_dict()
+    if board_data["owner_id"] != user_token["user_id"]:
+        return RedirectResponse("/", status_code=status.HTTP_302_FOUND)
+
+    # Check if board has any members other than the owner
+    members = board_data.get("members", [])
+    if len(members) > 1:
+        return RedirectResponse(
+            f"/?error=Board+has+members", status_code=status.HTTP_302_FOUND
+        )
+
+    tasks = board_ref.collection("tasks").stream()
+    if any(True for _ in tasks):
+        return RedirectResponse(
+            f"/?error=Board+has+tasks", status_code=status.HTTP_302_FOUND
+        )
+
+    board_ref.delete()
+
+    return RedirectResponse("/?success=Board+deleted", status_code=status.HTTP_302_FOUND)

@@ -21,37 +21,61 @@
           <p>Created by: {{ board.owner_email }}</p>
           <p>Created at: {{ board.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
         </div>
+
+        <!-- Task counter -->
+        <div class="task-counters">
+          <div class="counter">
+            <span class="counter-number">{{ total_tasks }}</span>
+            <span class="counter-label">Total Tasks</span>
+          </div>
+          <div class="counter">
+            <span class="counter-number">{{ active_tasks }}</span>
+            <span class="counter-label">Active</span>
+          </div>
+          <div class="counter">
+            <span class="counter-number">{{ completed_tasks }}</span>
+            <span class="counter-label">Completed</span>
+          </div>
+        </div>
+
+
         <a href="/" class="back-link">
           <i class="fas fa-arrow-left"></i> Back to Home
         </a>
       </div>
 
-       <!-- For Rename Board Name -->
-{% if user_token.user_id == board.owner_id %}
-<div class="board-rename">
-    <form method="post" action="/board/{{ board.id }}/rename">
-        <div class="form-group-inline">
-          <h3>Rename</h3>
-            <input type="text" 
-                   name="new_name" 
-                   value="{{ board.name }}" 
-                   required
-                   class="rename-input">
+      <!-- For Rename Board Name -->
+      {% if user_token.user_id == board.owner_id %}
+      <div class="board-rename">
+        <form method="post" action="/board/{{ board.id }}/rename">
+          <div class="form-group-inline">
+            <h3>Rename</h3>
+            <input
+              type="text"
+              name="new_name"
+              value="{{ board.name }}"
+              required
+              class="rename-input"
+            />
             <button type="submit" class="icon-btn" title="Rename Board">
-                <i class="fas fa-save"></i>
+              <i class="fas fa-save"></i>
             </button>
-        </div>
-        {% if rename_error %}
-        <p class="error-message">{{ rename_error }}</p>
-        {% endif %}
-    </form>
-</div>
-{% endif %}
+          </div>
+          {% if rename_error %}
+          <p class="error-message">{{ rename_error }}</p>
+          {% endif %}
+        </form>
+      </div>
+      {% endif %}
 
       <div class="task-management">
         <!-- Add Task Form -->
         <div class="add-task-form">
           <h3>Add New Task</h3>
+          {% if error %}
+          <p class="error-message">{{ error }}</p>
+          {% endif %}
+
           <form method="post" action="/board/{{ board.id }}/create-task">
             <div class="form-group">
               <label for="title">Title:</label>
@@ -69,7 +93,7 @@
           </form>
         </div>
 
-        <!-- Fix the member-management div opening tag -->
+        
         {% if user_token.user_id == board.owner_id %}
         <div class="member-management">
           <!-- Added missing 'div' -->
@@ -77,10 +101,10 @@
 
           <form method="post" action="/board/{{ board.id }}/add-member">
             <div class="form-group">
-              <select name="user_id" required class="user-select">
+              <select name="email" required class="user-select">
                 <option value="">Select a user to add...</option>
                 {% for user in available_users %}
-                <option value="{{ user.id }}">{{ user.email }}</option>
+                <option value="{{ user.email }}">{{ user.email }}</option>
                 {% endfor %}
               </select>
               <button type="submit" class="primary-btn">
@@ -104,18 +128,20 @@
                 <i class="fas fa-crown"></i>
                 {{ board.owner_email }} (Owner)
               </li>
+              <!-- Memebr_list -->
               {% for member_id in board.members if member_id != board.owner_id
               %}
-              <li>
-                <i class="fas fa-user"></i>
-                {{ get_member_email(member_id) }}
+              <li class="member-item">
+                <div class="member-info">
+                  <i class="fas fa-user"></i>
+                  {{ get_member_email(member_id) }}
+                </div>
                 <form
                   method="post"
                   action="/board/{{ board.id }}/remove-member/{{ member_id }}"
-                  class="remove-form"
                 >
-                  <button type="submit" class="icon-btn">
-                    <i class="fas fa-times"></i>
+                  <button type="submit" class="icon-btn danger">
+                    <i class="fas fa-user-times"></i>
                   </button>
                 </form>
               </li>
@@ -131,7 +157,9 @@
           {% if tasks %}
           <ul class="tasks">
             {% for task in tasks %}
-            <li class="task-item {% if task.completed %}completed{% endif %} {% if task.unassigned %}unassigned{% endif %}">
+            <li
+              class="task-item {% if task.completed %}completed{% endif %} {% if task.unassigned %}unassigned{% endif %}"
+            >
               <div class="task-action">
                 <a
                   href="/board/{{ board.id}}/task/{{ task.id}}/edit"
@@ -181,7 +209,11 @@
                 <p class="task-description">
                   {{ task.description|truncate(100) }}
                 </p>
-                {% if task.completed %}
+                {% if task.assigned_to.email %}
+                <p>{{task.assigned_to.email}}</p>
+                {% else %}
+                <p style="color: red">Unassigned</p>
+                {% endif %} {% if task.completed %}
                 <p class="completed-time">
                   <i class="fas fa-check-circle"></i>
                   Completed at: {{ task.completed_at.strftime('%Y-%m-%d %H:%M')

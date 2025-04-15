@@ -19,7 +19,7 @@
     <h2>Edit Task</h2>
     <form
       method="post"
-      action="/board/{{ board_id }}/task/{{ task.id }}/update"
+      action="/board/{{ board.id }}/task/{{ task.id }}/update"
     >
       <div class="form-group">
         <label for="title">Title:</label>
@@ -50,32 +50,37 @@
       <!-- In the assignee section -->
       <div class="form-group">
         <label>Assign to:</label>
-        <div class="assignee-list">
+        <select 
+          name="assigned_to" 
+          required
+        >
+          <option disabled>Select team members...</option>
+          {% if user_token.email %}
+            <option value="{{user_token.user_id}}">{{user_token.email}}</option>
+          {% endif %}
           {% for member_id, email in member_emails.items() %}
-          <label class="assignee-item">
-            <input
-              type="checkbox"
-              name="assigned_to"
+            <option 
               value="{{ member_id }}"
-              {%
-              if
-              member_id
-              in
-              task.assigned_to
-              %}checked{%
-              endif
-              %}
-            />
-            {{ email }}
-          </label>
+              {% if member_id == task.get("assigned_to", "") %}selected{% endif %}
+            >
+              {{ email }}
+            </option>
           {% endfor %}
-        </div>
+        </select>
       </div>
       <div class="button-group">
         <button type="submit" class="primary-btn">Update Task</button>
-        <a href="/board/{{ board_id }}" class="secondary-btn">Cancel</a>
+        <a href="/board/{{ board.id }}" class="secondary-btn">Cancel</a>
       </div>
     </form>
+
+    <form 
+  method="post" 
+  action="/board/{{ board.id }}/task/{{ task.id }}/delete" 
+  onsubmit="return confirm('Are you sure you want to delete this task?');"
+>
+  <button type="submit" class="danger-btn">Delete Task</button>
+</form>
   </div>
   {% endblock %}
 </html>
