@@ -151,9 +151,8 @@ async def board_details(request: Request, board_id: str):
     owner_id = board_data["owner_id"]
     member_ids = board_data.get("members", [])
     
-    print(available_users_list)
 
-    # Filter out owner and members
+    # owner and members filter
     filtered_users = [
         user for user in available_users_list 
         if user["id"] != owner_id and user["id"] not in member_ids
@@ -421,7 +420,6 @@ async def edit_task_page(request: Request, board_id: str, task_id: str):
         if member_id != board_data["owner_id"]
     }
     
-    print(member_emails)
 
     return templates.TemplateResponse(
         "edit-task.html",
@@ -449,7 +447,6 @@ async def update_task(request: Request, board_id: str, task_id: str):
     
     form = await request.form()
     
-    print(form)
     
     try:
         task_data = {

@@ -44,7 +44,7 @@
         </a>
       </div>
 
-      <!-- For Rename Board Name -->
+      <!-- Rename Board Name -->
       {% if user_token.user_id == board.owner_id %}
       <div class="board-rename">
         <form method="post" action="/board/{{ board.id }}/rename">
@@ -69,7 +69,7 @@
       {% endif %}
 
       <div class="task-management">
-        <!-- Add Task Form -->
+        <!-- Task Form -->
         <div class="add-task-form">
           <h3>Add New Task</h3>
           {% if error %}
@@ -96,7 +96,6 @@
         
         {% if user_token.user_id == board.owner_id %}
         <div class="member-management">
-          <!-- Added missing 'div' -->
           <h3>Manage Members</h3>
 
           <form method="post" action="/board/{{ board.id }}/add-member">
@@ -120,7 +119,7 @@
           <p class="success-message">{{ success }}</p>
           {% endif %}
 
-          <!-- Current Members List -->
+          <!-- C. Members List -->
           <div class="current-members">
             <h4>Current Members</h4>
             <ul>
